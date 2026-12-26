@@ -14,6 +14,8 @@ TRACES ON FAILURE: <paths, for the Engineer>
 TEST TARGET: <from contract/platform.md, never production> — strategy: <from contract/platform.md>
 RESET BETWEEN ITERATIONS: yes | no
 BLOCKED FLOWS: none | <flow rows skipped for a missing credential; each blocks Stage 6>
+VERIFY RECIPE: 
+RECIPE RUN COLD: <when, and the result of each step>
 ```
 
 ---

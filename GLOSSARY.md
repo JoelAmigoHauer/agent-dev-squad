@@ -132,6 +132,11 @@ name the same screens, routes and string ids. A failing run blocks the Engineer'
 (`consistency-gate`).
 _Avoid_: analyze, cross-check, reconciliation
 
+**Verify recipe**:
+The skill named `verify` that QA leaves in the host repo: how to start, sign in to and check the app
+after the build has closed. `recipe-gate` refuses QA's `done` without it.
+_Avoid_: smoke test, runbook, test plan
+
 **Waiver**:
 A `waived: <check> <reason>` line in a build's state file, written by Joel only, that lifts one
 check for that build because the check itself is wrong.

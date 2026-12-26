@@ -84,6 +84,9 @@ stage is writing the tree. While you are the Engineer or QA and your line is act
 commits as yours: `SQUAD_STAGE=<your state line, e.g. stage-3-engineer> git commit -m "…"`.
 Push the build's branch after each commit, so the record survives a lost worktree.
 
+Claude Code may tell you to run a skill named `verify` before a commit. During a build, don't: QA
+owns verification, and a run per commit boots the app each time, against the test target QA is using.
+
 Edit the state file with the Edit or Write tool, never from Bash (B3-13).
 
 ## When a check blocks you

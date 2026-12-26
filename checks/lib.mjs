@@ -4,7 +4,7 @@
 
 import { intakeProblems, formatOf, bannedWords, bannedPattern, FORMATS } from './intake.mjs';
 
-export const CHECKS = ['state-lint', 'intake-gate', 'figure-gate', 'consistency-gate', 'amendment-gate', 'commit-guard', 'waiver-guard'];
+export const CHECKS = ['state-lint', 'intake-gate', 'figure-gate', 'consistency-gate', 'amendment-gate', 'commit-guard', 'recipe-gate', 'waiver-guard'];
 
 const STATUSES = ['idle', 'pending', 'running', 'loop', 'done', 'halted', 'skipped'];
 const TOP_KEYS = new Set(['build', 'mode', 'format', 'started', 'standing', 'escalations', 'waived']);
@@ -218,6 +218,46 @@ export function startsEngineer(before, after) {
     const was = prev.find((p) => p.set === s.set && p.name === s.name);
     return !was || statusOf(was.value) !== 'running';
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// recipe-gate: QA leaves a verify recipe behind (agents/qa.md, *Leave a verify recipe*). No build
+// failure stands behind it yet; see PRIOR-ART.md section 8.
+
+// The path test-results.md records on its VERIFY RECIPE line, or null.
+export function recipePath(testResults) {
+  const m = (testResults || '').match(/^VERIFY RECIPE:[ \t]*`?([^\s`]+)/m);
+  return m ? m[1] : null;
+}
+
+export function finishesQa(before, after) {
+  return moves(before, after, 'stage-4-qa', 'done').length > 0;
+}
+
+// recipe: { path, text, committed }. `path` is null when test-results.md names none, `text` is null
+// when nothing is there.
+export function recipeGate(recipe, platformText) {
+  const bad = (m) => fail('recipe-gate', `stage-4-qa cannot be done: ${m}`);
+  if (!recipe.path) return [bad('test-results.md has no VERIFY RECIPE path')];
+  if (!/^(?!\/)(?!.*\.\.)(.+\/)?\.claude\/skills\/verify\/SKILL\.md$/.test(recipe.path)) {
+    return [bad(`VERIFY RECIPE is "${recipe.path}"; it must be <app folder>/.claude/skills/verify/SKILL.md, relative to the repository root`)];
+  }
+  if (recipe.text === null) return [bad(`${recipe.path} does not exist`)];
+  const out = [];
+  const front = (recipe.text.match(/^---\n([\s\S]*?)\n---/) || [])[1] ?? '';
+  if (!/^name:\s*verify\s*$/m.test(front) || !/^description:\s*\S/m.test(front)) {
+    out.push(bad(`${recipe.path} needs frontmatter with "name: verify" and a description`));
+  }
+  if (/^disable-model-invocation:\s*true/m.test(front)) {
+    out.push(bad(`${recipe.path} sets disable-model-invocation, so Claude would never run it`));
+  }
+  if (/\[FILL:/.test(recipe.text)) out.push(bad(`${recipe.path} still has a [FILL: ...] mark`));
+  const squash = (s) => s.replace(/`/g, '').replace(/\s+/g, ' ').trim();
+  const serve = squash(((platformText || '').match(/^BUILD-AND-SERVE:[ \t]*(.*)$/m) || [])[1] ?? '');
+  if (!serve) out.push(bad('contract/platform.md names no BUILD-AND-SERVE command to compare the recipe with'));
+  else if (!squash(recipe.text).includes(serve)) out.push(bad(`${recipe.path} does not use the contract's BUILD-AND-SERVE command, "${serve}"`));
+  if (!recipe.committed) out.push(bad(`${recipe.path} is not committed as it stands, so later sessions would not get it`));
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------

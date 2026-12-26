@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import {
   lintState, figureGate, waiverGuard, amendmentGate, commitGuard,
   bashWritesState, bashAddsWaiver, applyWaivers, startsEngineer, intakeGate, bannedWordGate,
+  finishesQa, recipePath, recipeGate,
 } from './lib.mjs';
 import { consistency } from './consistency.mjs';
 
@@ -67,6 +68,20 @@ function currentBranch(cwd) {
   }
 }
 
+// The verify recipe QA recorded, read from the host repository that holds .squad/.
+function recipeFor(dir) {
+  const host = path.resolve(ROOT, '..');
+  const rel = recipePath(read(path.join(dir, 'test-results.md')));
+  if (!rel) return { path: null, text: null, committed: false };
+  const git = (...args) => execFileSync('git', args, { cwd: host, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  let committed = false;
+  try {
+    git('cat-file', '-e', `HEAD:./${rel}`);
+    committed = git('status', '--porcelain', '--', rel).trim() === '';
+  } catch { /* not in HEAD */ }
+  return { path: rel, text: read(path.join(host, rel)), committed };
+}
+
 export function run(call) {
   const tool = call.tool_name;
   const input = call.tool_input ?? {};
@@ -90,6 +105,11 @@ export function run(call) {
       const dir = buildDirFor(after);
       const found = dir ? consistency(dir) : [{ check: 'consistency-gate', msg: 'the state file names no build' }];
       failures.push(...found.map((f) => ({ ...f, msg: `stage-3-engineer cannot start: ${f.msg}` })));
+    }
+    if (finishesQa(before, after)) {
+      const dir = buildDirFor(after);
+      if (dir) failures.push(...recipeGate(recipeFor(dir), read(path.join(dir, 'contract', 'platform.md'))));
+      else failures.push({ check: 'recipe-gate', msg: 'the state file names no build' });
     }
     waiverText = before ?? '';
   } else if (tool === 'Bash' && typeof input.command === 'string') {

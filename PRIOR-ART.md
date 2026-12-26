@@ -256,6 +256,26 @@ the first build that finds one wrong moves it through `LEARNINGS.md`.
 
 ---
 
+## 8. Boris Cherny's Claude Code thread: a `verify` skill per codebase
+
+**Read 2026-12-26**, the 2026-12-23 thread itself
+(https://www.threads.com/@boris_cherny/post/DhTZKwek_om) and Claude Code's *Skills* docs. His fourth
+tip is to give Claude a way to test its work end to end, best done as a skill called `verify`. No
+build failure stands behind this yet: Joel asked for it on 2026-12-26.
+
+**Taken** into `agents/qa.md` *Leave a verify recipe* and `recipe-gate`. QA writes it, because QA
+has already worked out the start command, the sign-ins and the flows.
+
+**Changed:** the docs have Claude Code run it before each commit. During a build that is switched
+off in `agents/_common.md`, because QA owns verification.
+
+**Not taken:** `/run-skill-generator`. It records how to launch the app, under `run-<name>`, which
+the before-commit instruction does not cover, and it rediscovers what QA already knows.
+
+**Status:** adopted 2026-12-26.
+
+---
+
 ## Deliberately not adopted
 
 Recorded so the same evaluation is not repeated in six months.
@@ -284,4 +304,5 @@ One line per mechanism actually taken, appended, never overwritten.
 2026-11-25  compositor-only movement, sparing will-change  from web.dev animations guide  →  agents/designer.md Motion L2, L4, L9
 2026-11-25  hover and press state-layer opacities  from Material Design 3 tokens via Flutter state.json  →  agents/designer.md Motion P1
 2026-11-25  cross-artifact consistency pass  from github/spec-kit analyze  →  checks/consistency.mjs, CLAUDE.md § Checks
+2026-12-26  verify skill left in the finished app  from Boris Cherny's 2026-12-23 thread, Claude Code Skills docs  →  agents/qa.md § Leave a verify recipe, checks/lib.mjs recipe-gate
 ```
