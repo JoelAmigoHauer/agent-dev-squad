@@ -104,3 +104,43 @@ test('Preflight cannot start in a host until the intake is finished', () => {
   assert.match(r.err, /stage-0-intake is "running", not done/);
   rmSync(kick);
 });
+
+// recipe-gate end to end: QA cannot finish until the verify skill it names is committed in the host.
+test('QA cannot be done until its verify recipe is committed', () => {
+  const qa = path.join(squad, 'state', 'qa.md');
+  const dir = path.join(squad, 'builds', 'qa');
+  const rel = 'app/.claude/skills/verify/SKILL.md';
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: host });
+  mkdirSync(path.join(dir, 'contract'), { recursive: true });
+  mkdirSync(path.join(host, path.dirname(rel)), { recursive: true });
+  writeFileSync(path.join(dir, 'contract', 'platform.md'), 'BUILD-AND-SERVE:  npm run build && npm start\n');
+  writeFileSync(path.join(dir, 'test-results.md'), 'VERIFY RECIPE: \nRECIPE RUN COLD: \n');
+  writeFileSync(qa, 'build: qa\nstage-4-qa: running\nwaived: none\n');
+  const done = () => hook({ tool_name: 'Edit', tool_input: { file_path: qa, old_string: 'stage-4-qa: running', new_string: 'stage-4-qa: done (/builds/qa/test-results.md)' } });
+
+  let r = done();
+  assert.equal(r.code, 2);
+  assert.match(r.err, /\[recipe-gate\] .*no VERIFY RECIPE path/);
+
+  writeFileSync(path.join(dir, 'test-results.md'), `VERIFY RECIPE: ${rel}\n`);
+  assert.match(done().err, /does not exist/);
+
+  const recipe = '---\nname: verify\ndescription: Check a change.\n---\nRun `npm run build && npm start`.\n';
+  writeFileSync(path.join(host, rel), recipe);
+  assert.match(done().err, /is not committed/);
+
+  // An ignored file never shows in git status, so a clean status alone would let it pass.
+  writeFileSync(path.join(host, '.gitignore'), '.claude/\n');
+  assert.match(done().err, /is not committed/, 'ignored is not committed');
+  rmSync(path.join(host, '.gitignore'));
+
+  git('add', rel);
+  assert.match(done().err, /is not committed/, 'staged is not committed');
+  git('commit', '-q', '-m', 'recipe', '--', rel);
+  r = done();
+  assert.equal(r.code, 0, r.err);
+
+  writeFileSync(path.join(host, rel), recipe + 'edited since\n');
+  assert.match(done().err, /is not committed/);
+  rmSync(qa);
+});

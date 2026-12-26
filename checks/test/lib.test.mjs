@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   lintState, figureGate, waiverGuard, amendmentGate, commitGuard,
-  bashWritesState, bashAddsWaiver, applyWaivers,
+  bashWritesState, bashAddsWaiver, applyWaivers, recipeGate, recipePath, finishesQa,
 } from '../lib.mjs';
 
 const checks = (fs) => fs.map((f) => f.check);
@@ -137,4 +137,52 @@ test('a waiver lifts its own check, never the waiver guard', () => {
   const fs = [{ check: 'figure-gate', msg: '' }, { check: 'waiver-guard', msg: '' }];
   const w = IDLE.replace('waived:              none', 'waived: figure-gate reason\n  waiver-guard also');
   assert.deepEqual(checks(applyWaivers(fs, w)), ['waiver-guard']);
+});
+
+// ---------------------------------------------------------------------------------------------
+// recipe-gate
+
+const RECIPE = '---\nname: verify\ndescription: Check a change in the running app.\n---\n1. `npm run build &&\n   npm start`\n';
+const PLATFORM = 'TEST TARGET:  local stack\nBUILD-AND-SERVE:  `npm run build && npm start`\n';
+const recipe = (over = {}) => ({ path: '.claude/skills/verify/SKILL.md', text: RECIPE, committed: true, ...over });
+
+test('recipe-gate passes a filled, committed recipe at the root or in the app folder', () => {
+  assert.deepEqual(recipeGate(recipe(), PLATFORM), []);
+  assert.deepEqual(recipeGate(recipe({ path: 'apps/web/.claude/skills/verify/SKILL.md' }), PLATFORM), []);
+});
+
+for (const [name, over, platform, want] of [
+  ['no recorded path', { path: null, text: null }, PLATFORM, /no VERIFY RECIPE path/],
+  ['another skill name', { path: '.claude/skills/run-app/SKILL.md' }, PLATFORM, /must be <app folder>/],
+  ['a path out of the repository', { path: '../x/.claude/skills/verify/SKILL.md' }, PLATFORM, /must be <app folder>/],
+  ['a missing file', { text: null }, PLATFORM, /does not exist/],
+  ['no frontmatter', { text: 'npm run build && npm start' }, PLATFORM, /needs frontmatter/],
+  ['another name in the frontmatter', { text: RECIPE.replace('name: verify', 'name: check') }, PLATFORM, /needs frontmatter/],
+  ['no description', { text: RECIPE.replace(/^description:.*\n/m, '') }, PLATFORM, /needs frontmatter/],
+  ['a recipe Claude cannot invoke', { text: RECIPE.replace('name: verify', 'name: verify\ndisable-model-invocation: true') }, PLATFORM, /disable-model-invocation/],
+  ['an unfilled mark', { text: RECIPE + '[FILL: each role]' }, PLATFORM, /\[FILL/],
+  ['a different start command', { text: RECIPE.replace('npm start', 'npm run dev') }, PLATFORM, /BUILD-AND-SERVE command, "npm run build && npm start"/],
+  ['a contract with no start command', {}, 'BUILD-AND-SERVE:  \nother: x\n', /names no BUILD-AND-SERVE/],
+  ['an uncommitted recipe', { committed: false }, PLATFORM, /not committed/],
+]) {
+  test(`recipe-gate refuses ${name}`, () => {
+    const out = recipeGate(recipe(over), platform);
+    assert.equal(out.length, 1, JSON.stringify(out));
+    assert.equal(out[0].check, 'recipe-gate');
+    assert.match(out[0].msg, want);
+  });
+}
+
+test('recipe-gate fires only when a QA line moves into done, an amendment set included', () => {
+  const s = (v) => `build: x\nstage-4-qa: ${v}\n`;
+  const set = (v) => `build: x\nstage-4-qa: done (/a/b)\namendment-set-1 (A1):\n  stage-4-qa: ${v}\n`;
+  assert.equal(finishesQa(s('running'), s('done (/a/b)')), true);
+  assert.equal(finishesQa(set('running'), set('done (/a/b)')), true);
+  assert.equal(finishesQa(s('done (/a/b)'), s('done (/a/b, 9 tests)')), false);
+  assert.equal(finishesQa(s('pending'), s('running')), false);
+});
+
+test('the path is read from test-results.md, and the empty template line is no path', () => {
+  assert.equal(recipePath('VERIFY RECIPE: `app/.claude/skills/verify/SKILL.md`\n'), 'app/.claude/skills/verify/SKILL.md');
+  assert.equal(recipePath('VERIFY RECIPE: \nRECIPE RUN COLD: x\n'), null);
 });

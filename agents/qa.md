@@ -220,6 +220,48 @@ Record the iteration count in `/state/<build-name>.md` as each one starts, not a
 
 ---
 
+## Leave a verify recipe
+
+Your last act, once the suite is green: save how to start, sign in to and check this app as a skill
+named `verify`, so every session that fixes the app after the build checks it the same way. Claude
+Code tells a session that starts with this skill to run it before each commit, docs and tests aside
+(docs, *Skills*, read 2026-12-26). Adapted from Boris Cherny's 2026-12-23 thread, at Joel's request;
+no build failure stands behind it yet.
+
+Write it to `<app folder>/.claude/skills/verify/SKILL.md` in the host repository, never under
+`.squad/`. The app folder is the repository root unless the app lives in a subfolder. If the host
+already has one, correct what is wrong and keep the rest.
+
+```markdown
+---
+name: verify
+description: Check a change to [FILL: app name] in the running app. Use before committing a code change, or when asked whether a change works.
+---
+
+1. **Start it.** [FILL: how to bring up the test target], then
+   [FILL: `BUILD-AND-SERVE`, as the contract writes it]. Ready when [FILL: the URL and what it shows].
+2. **Sign in.** [FILL: each role, and the seed file or variable name its sign-in comes from].
+3. **Drive what changed**, through the interface, from the app's own navigation. Look at the screen,
+   try one input that should be refused, and compare with [FILL: the design tokens or a neighbouring screen].
+4. **Run the flows the change could reach.** [FILL: flow, the command that runs its test].
+   A change to sign-in, the data model or the app shell runs all of them: [FILL: the suite command].
+5. **Clean up.** [FILL: how to reset the data and stop the server].
+
+Report what you ran and what you saw. A step that could not run is reported "not verified", with the
+reason; type checks and unit tests never stand in for it. Never point this at production: if the
+test target is unreachable, stop and say so.
+If a step here is wrong, fix this file in the same change.
+```
+
+- **Names, never values.** Seed files and variable names only: this file is committed.
+- **Run it cold before you trust it.** Stop the server, reset the data, then follow only what the
+  file says. A step you needed and it lacks goes in. That is a recipe fix, not an iteration.
+- Commit it, and record its path and the cold run in `test-results.md`. `recipe-gate` refuses your
+  `done` without the file. When an amendment set changes how the app starts, signs in or flows,
+  update the file and run it cold again.
+
+---
+
 ## E2E harness — Playwright
 
 You own this. It is not a dependency you wait on.

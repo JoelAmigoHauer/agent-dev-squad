@@ -306,6 +306,7 @@ trigger 6.
 | `consistency-gate` | Setting an Engineer line `running` while `checks/consistency.mjs` finds the contract, `copy.md` and `design.md` disagree: a flow on an unbound screen, a call to an undefined route, a bound screen with no copy section, inventory entry or frame row, a designed screen nobody bound, a string id the deck lacks, a design of record other than the one `intake.md` names | B3-21, WW-1 |
 | `amendment-gate` | `git push` to `main`, `master` or `production`, and `gh pr merge`, while any amendment set has a line not `done` | B3-2 |
 | `commit-guard` | `git commit` while Engineer or QA is active, unless that stage declares it: `SQUAD_STAGE=<its line> git commit …` | B3-15 |
+| `recipe-gate` | Setting a QA line `done` while `test-results.md` names no `verify` skill, or the one it names is missing, uncommitted, unfilled, hidden from Claude, or without the contract's `BUILD-AND-SERVE` command | — |
 | `waiver-guard` | An agent adding a `waived:` line, by any tool | — |
 
 **A check that is itself wrong** is logged `cause: test-defect` and escalated. Only Joel waives it,
